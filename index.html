@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Biotech Manager Positioning Map</title>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; background: #fafafa; display: flex; height: 100vh; }
+  #sidebar {
+    width: 260px; min-width: 260px; background: white; border-right: 1px solid #ddd;
+    display: flex; flex-direction: column; height: 100vh;
+  }
+  #sidebar-header {
+    padding: 12px 14px; border-bottom: 1px solid #eee; background: #f8f8f8;
+  }
+  #sidebar-header h3 { font-size: 13px; color: #333; margin-bottom: 8px; }
+  .btn-row { display: flex; gap: 6px; }
+  .btn-row button {
+    flex: 1; padding: 5px 0; font-size: 11px; border: 1px solid #ccc;
+    border-radius: 4px; cursor: pointer; background: white; color: #444;
+  }
+  .btn-row button:hover { background: #f0f0f0; }
+  #search-box {
+    width: 100%; padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px;
+    font-size: 12px; margin-top: 8px; outline: none;
+  }
+  #search-box:focus { border-color: #888; }
+  #manager-list {
+    flex: 1; overflow-y: auto; padding: 6px 0; min-height: 0;
+  }
+  .manager-item {
+    display: flex; align-items: center; padding: 5px 14px; cursor: pointer;
+    font-size: 12px; color: #333; transition: background 0.1s;
+  }
+  .manager-item:hover { background: #f5f5f5; }
+  .manager-item.selected { background: #e8f0fe; font-weight: 600; }
+  .manager-item input { margin-right: 8px; cursor: pointer; }
+  .manager-item .aum { color: #888; font-size: 11px; margin-left: auto; padding-left: 6px; white-space: nowrap; }
+  #chart { flex: 1; height: 100vh; }
+  #right-panel {
+    width: 280px; min-width: 280px; background: white; border-left: 1px solid #ddd;
+    display: flex; flex-direction: column; height: 100vh;
+  }
+  #right-panel-header {
+    padding: 12px 14px; border-bottom: 1px solid #eee; background: #f8f8f8;
+    font-size: 13px; font-weight: 600; color: #333;
+  }
+  #hover-panel {
+    flex: 1; padding: 14px; overflow-y: auto; font-size: 12px; color: #333; line-height: 1.6;
+  }
+  #hover-panel.empty { color: #aaa; font-style: italic; display: flex; align-items: center; justify-content: center; text-align: center; }
+  #hover-panel b { color: #111; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h3>Select Managers to Label</h3>
+    <div class="btn-row">
+      <button onclick="selectAll()">Select All</button>
+      <button onclick="clearAll()">Clear All</button>
+    </div>
+    <input type="text" id="search-box" placeholder="Search managers..." oninput="filterList()">
+  </div>
+  <div id="manager-list"></div>
+</div>
+<div id="chart"></div>
+<div id="right-panel">
+  <div id="right-panel-header">Manager Details</div>
+  <div id="hover-panel" class="empty">Hover over a bubble<br>to see details</div>
+</div>
+
+<script>
+const managers = [{"name": "ACUTA CAPITAL PARTNERS", "x": 1.93, "y": 3.99, "aum": 0.1, "holdings": 28, "hover": "<b>ACUTA CAPITAL PARTNERS</b><br><br>AUM: $0.10B<br>Holdings: 28<br>Data coverage: %<br><br><b>Market Cap Score:</b> 1.93 / 4.0<br>Small-cap oriented<br>  Large-cap: 11.6%<br>  Mid-cap: 7.8%<br>  Small-cap: 34.0%<br>  Micro-cap: 37.8%<br><br><b>Clinical Stage Score:</b> 3.99 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 37.7%<br>  Phase 3: 17.5%<br>  Phase 2: 33.1%<br>  Phase 1: 2.9%<br><br><b>Insight:</b> Small-cap oriented (1.9/4.0) with late-stage / lower risk (4.0/5.0). 38% in commercial-stage assets.", "size": 8.1}, {"name": "ADAR1 CAPITAL MANAGEMENT", "x": 2.52, "y": 3.87, "aum": 0.94, "holdings": 215, "hover": "<b>ADAR1 CAPITAL MANAGEMENT</b><br><br>AUM: $0.94B<br>Holdings: 215<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.52 / 4.0<br>Mid-cap oriented<br>  Large-cap: 3.3%<br>  Mid-cap: 56.1%<br>  Small-cap: 16.7%<br>  Micro-cap: 15.0%<br><br><b>Clinical Stage Score:</b> 3.87 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 21.4%<br>  Phase 3: 39.6%<br>  Phase 2: 26.7%<br>  Phase 1: 3.4%<br><br><b>Insight:</b> Mid-cap oriented (2.5/4.0) with late-stage / lower risk (3.9/5.0). 21% in commercial-stage assets.", "size": 11.3}, {"name": "AFFINITY ASSET ADVISORS", "x": 2.6, "y": 4.01, "aum": 1.09, "holdings": 95, "hover": "<b>AFFINITY ASSET ADVISORS</b><br><br>AUM: $1.09B<br>Holdings: 95<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.60 / 4.0<br>Mid-cap oriented<br>  Large-cap: 11.4%<br>  Mid-cap: 43.3%<br>  Small-cap: 27.2%<br>  Micro-cap: 10.8%<br><br><b>Clinical Stage Score:</b> 4.01 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 35.9%<br>  Phase 3: 24.1%<br>  Phase 2: 31.1%<br>  Phase 1: 1.7%<br><br><b>Insight:</b> Mid-cap oriented (2.6/4.0) with late-stage / lower risk (4.0/5.0). 36% in commercial-stage assets.", "size": 11.9}, {"name": "ARTIA GLOBAL PARTNERS", "x": 3.36, "y": 4.72, "aum": 0.63, "holdings": 51, "hover": "<b>ARTIA GLOBAL PARTNERS</b><br><br>AUM: $0.63B<br>Holdings: 51<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.36 / 4.0<br>Mid-cap oriented<br>  Large-cap: 57.9%<br>  Mid-cap: 20.8%<br>  Small-cap: 19.9%<br>  Micro-cap: 1.0%<br><br><b>Clinical Stage Score:</b> 4.72 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 71.0%<br>  Phase 3: 23.0%<br>  Phase 2: 1.7%<br><br><b>Insight:</b> Mid-cap oriented (3.4/4.0) with de-risked / commercial focus (4.7/5.0). 71% in commercial-stage assets.", "size": 10.1}, {"name": "Avoro Capital Advisors", "x": 3.02, "y": 4.49, "aum": 7.74, "holdings": 32, "hover": "<b>Avoro Capital Advisors</b><br><br>AUM: $7.74B<br>Holdings: 32<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.02 / 4.0<br>Mid-cap oriented<br>  Large-cap: 20.5%<br>  Mid-cap: 62.3%<br>  Small-cap: 16.3%<br>  Micro-cap: 0.9%<br><br><b>Clinical Stage Score:</b> 4.49 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 62.1%<br>  Phase 3: 24.7%<br>  Phase 2: 13.2%<br><br><b>Insight:</b> Mid-cap oriented (3.0/4.0) with de-risked / commercial focus (4.5/5.0). 62% in commercial-stage assets.", "size": 37.0}, {"name": "BAKER BROS. ADVISORS", "x": 3.12, "y": 4.36, "aum": 13.84, "holdings": 91, "hover": "<b>BAKER BROS. ADVISORS</b><br><br>AUM: $13.84B<br>Holdings: 91<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.12 / 4.0<br>Mid-cap oriented<br>  Large-cap: 26.3%<br>  Mid-cap: 61.5%<br>  Small-cap: 8.5%<br>  Micro-cap: 2.9%<br><br><b>Clinical Stage Score:</b> 4.36 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 49.3%<br>  Phase 3: 36.7%<br>  Phase 2: 10.9%<br>  Phase 1: 1.4%<br><br><b>Insight:</b> Mid-cap oriented (3.1/4.0) with late-stage / lower risk (4.4/5.0). 49% in commercial-stage assets.", "size": 60.0}, {"name": "BOXER CAPITAL MANAGEMENT", "x": 2.2, "y": 3.88, "aum": 0.31, "holdings": 34, "hover": "<b>BOXER CAPITAL MANAGEMENT</b><br><br>AUM: $0.31B<br>Holdings: 34<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.20 / 4.0<br>Small-cap oriented<br>  Mid-cap: 33.9%<br>  Small-cap: 48.2%<br>  Micro-cap: 14.5%<br><br><b>Clinical Stage Score:</b> 3.88 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 29.6%<br>  Phase 3: 25.6%<br>  Phase 2: 41.4%<br><br><b>Insight:</b> Small-cap oriented (2.2/4.0) with late-stage / lower risk (3.9/5.0). 30% in commercial-stage assets.", "size": 8.9}, {"name": "BVF", "x": 2.22, "y": 3.61, "aum": 2.47, "holdings": 46, "hover": "<b>BVF</b><br><br>AUM: $2.47B<br>Holdings: 46<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.22 / 4.0<br>Small-cap oriented<br>  Mid-cap: 45.8%<br>  Small-cap: 28.3%<br>  Micro-cap: 24.0%<br><br><b>Clinical Stage Score:</b> 3.61 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 13.9%<br>  Phase 3: 36.6%<br>  Phase 2: 42.8%<br>  Phase 1: 4.9%<br><br><b>Insight:</b> Small-cap oriented (2.2/4.0) with late-stage / lower risk (3.6/5.0). 14% in commercial-stage assets.", "size": 17.1}, {"name": "CALIGAN PARTNERS", "x": 2.51, "y": 4.34, "aum": 0.76, "holdings": 18, "hover": "<b>CALIGAN PARTNERS</b><br><br>AUM: $0.76B<br>Holdings: 18<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.51 / 4.0<br>Mid-cap oriented<br>  Mid-cap: 52.1%<br>  Small-cap: 42.7%<br>  Micro-cap: 2.4%<br><br><b>Clinical Stage Score:</b> 4.34 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 51.9%<br>  Phase 3: 27.7%<br>  Phase 2: 16.6%<br>  Phase 1: 1.0%<br><br><b>Insight:</b> Mid-cap oriented (2.5/4.0) with late-stage / lower risk (4.3/5.0). 52% in commercial-stage assets.", "size": 10.6}, {"name": "CANNON GLOBAL INVESTMENT MANAGEMENT", "x": 3.96, "y": 5.0, "aum": 0.07, "holdings": 63, "hover": "<b>CANNON GLOBAL INVESTMENT MANAGEMENT</b><br><br>AUM: $0.07B<br>Holdings: 63<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.96 / 4.0<br>Large-cap oriented<br>  Large-cap: 34.5%<br>  Mid-cap: 0.6%<br>  Small-cap: 0.5%<br><br><b>Clinical Stage Score:</b> 5.00 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 2.0%<br><br><b>Insight:</b> Large-cap oriented (4.0/4.0) with de-risked / commercial focus (5.0/5.0). 2% in commercial-stage assets.", "size": 8.0}, {"name": "CATALIO CAPITAL MANAGEMENT", "x": 2.96, "y": 4.53, "aum": 0.54, "holdings": 38, "hover": "<b>CATALIO CAPITAL MANAGEMENT</b><br><br>AUM: $0.54B<br>Holdings: 38<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.96 / 4.0<br>Mid-cap oriented<br>  Large-cap: 36.0%<br>  Mid-cap: 27.0%<br>  Small-cap: 22.0%<br>  Micro-cap: 8.8%<br><br><b>Clinical Stage Score:</b> 4.53 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 56.9%<br>  Phase 3: 29.2%<br>  Phase 2: 7.6%<br><br><b>Insight:</b> Mid-cap oriented (3.0/4.0) with de-risked / commercial focus (4.5/5.0). 57% in commercial-stage assets.", "size": 9.8}, {"name": "CHECKPOINT CAPITAL L.P.", "x": 3.34, "y": 4.69, "aum": 0.3, "holdings": 10, "hover": "<b>CHECKPOINT CAPITAL L.P.</b><br><br>AUM: $0.30B<br>Holdings: 10<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.34 / 4.0<br>Mid-cap oriented<br>  Large-cap: 37.1%<br>  Mid-cap: 59.5%<br>  Small-cap: 3.5%<br><br><b>Clinical Stage Score:</b> 4.69 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 73.8%<br>  Phase 3: 21.5%<br>  Phase 2: 4.6%<br><br><b>Insight:</b> Mid-cap oriented (3.3/4.0) with de-risked / commercial focus (4.7/5.0). 74% in commercial-stage assets.", "size": 8.9}, {"name": "CORMORANT ASSET MANAGEMENT", "x": 2.23, "y": 3.57, "aum": 1.45, "holdings": 36, "hover": "<b>CORMORANT ASSET MANAGEMENT</b><br><br>AUM: $1.45B<br>Holdings: 36<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.23 / 4.0<br>Small-cap oriented<br>  Large-cap: 4.3%<br>  Mid-cap: 31.9%<br>  Small-cap: 44.0%<br>  Micro-cap: 18.0%<br><br><b>Clinical Stage Score:</b> 3.57 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 16.0%<br>  Phase 3: 28.3%<br>  Phase 2: 49.8%<br>  Phase 1: 4.1%<br><br><b>Insight:</b> Small-cap oriented (2.2/4.0) with late-stage / lower risk (3.6/5.0). 16% in commercial-stage assets.", "size": 13.2}, {"name": "DAFNA CAPITAL MANAGEMENT", "x": 2.41, "y": 4.18, "aum": 0.35, "holdings": 73, "hover": "<b>DAFNA CAPITAL MANAGEMENT</b><br><br>AUM: $0.35B<br>Holdings: 73<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.41 / 4.0<br>Small-cap oriented<br>  Large-cap: 3.6%<br>  Mid-cap: 47.9%<br>  Small-cap: 17.6%<br>  Micro-cap: 18.8%<br><br><b>Clinical Stage Score:</b> 4.18 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 34.6%<br>  Phase 3: 37.9%<br>  Phase 2: 12.2%<br>  Phase 1: 3.2%<br><br><b>Insight:</b> Small-cap oriented (2.4/4.0) with late-stage / lower risk (4.2/5.0). 35% in commercial-stage assets.", "size": 9.1}, {"name": "DARWIN GLOBAL MANAGEMENT", "x": 3.83, "y": 4.9, "aum": 3.6, "holdings": 5, "hover": "<b>DARWIN GLOBAL MANAGEMENT</b><br><br>AUM: $3.60B<br>Holdings: 5<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.83 / 4.0<br>Large-cap oriented<br>  Large-cap: 89.4%<br>  Mid-cap: 7.3%<br>  Small-cap: 0.7%<br>  Micro-cap: 2.6%<br><br><b>Clinical Stage Score:</b> 4.90 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 90.0%<br>  Phase 3: 10.0%<br><br><b>Insight:</b> Large-cap oriented (3.8/4.0) with de-risked / commercial focus (4.9/5.0). 90% in commercial-stage assets.", "size": 21.3}, {"name": "DECHENG CAPITAL", "x": 2.47, "y": 3.5, "aum": 0.57, "holdings": 23, "hover": "<b>DECHENG CAPITAL</b><br><br>AUM: $0.57B<br>Holdings: 23<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.47 / 4.0<br>Small-cap oriented<br>  Mid-cap: 54.9%<br>  Small-cap: 29.4%<br>  Micro-cap: 10.4%<br><br><b>Clinical Stage Score:</b> 3.50 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 1.1%<br>  Phase 3: 53.9%<br>  Phase 2: 30.8%<br>  Phase 1: 9.1%<br><br><b>Insight:</b> Small-cap oriented (2.5/4.0) with late-stage / lower risk (3.5/5.0). 1% in commercial-stage assets.", "size": 9.9}, {"name": "DEEP TRACK CAPITAL", "x": 2.45, "y": 4.24, "aum": 3.58, "holdings": 56, "hover": "<b>DEEP TRACK CAPITAL</b><br><br>AUM: $3.58B<br>Holdings: 56<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.45 / 4.0<br>Small-cap oriented<br>  Large-cap: 2.0%<br>  Mid-cap: 54.9%<br>  Small-cap: 28.0%<br>  Micro-cap: 14.1%<br><br><b>Clinical Stage Score:</b> 4.24 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 43.0%<br>  Phase 3: 39.1%<br>  Phase 2: 14.8%<br>  Phase 1: 2.1%<br><br><b>Insight:</b> Small-cap oriented (2.5/4.0) with late-stage / lower risk (4.2/5.0). 43% in commercial-stage assets.", "size": 21.3}, {"name": "ECOR1 Capital", "x": 2.31, "y": 3.93, "aum": 2.08, "holdings": 30, "hover": "<b>ECOR1 Capital</b><br><br>AUM: $2.08B<br>Holdings: 30<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.31 / 4.0<br>Small-cap oriented<br>  Mid-cap: 37.6%<br>  Small-cap: 54.7%<br>  Micro-cap: 7.1%<br><br><b>Clinical Stage Score:</b> 3.93 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 35.2%<br>  Phase 3: 25.0%<br>  Phase 2: 35.9%<br>  Phase 1: 3.4%<br><br><b>Insight:</b> Small-cap oriented (2.3/4.0) with late-stage / lower risk (3.9/5.0). 35% in commercial-stage assets.", "size": 15.6}, {"name": "EVENTIDE ASSET MANAGEMENT", "x": 3.46, "y": 4.63, "aum": 6.08, "holdings": 240, "hover": "<b>EVENTIDE ASSET MANAGEMENT</b><br><br>AUM: $6.08B<br>Holdings: 240<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.46 / 4.0<br>Mid-cap oriented<br>  Large-cap: 56.4%<br>  Mid-cap: 25.4%<br>  Small-cap: 7.1%<br>  Micro-cap: 3.6%<br><br><b>Clinical Stage Score:</b> 4.63 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 25.7%<br>  Phase 3: 8.3%<br>  Phase 2: 2.0%<br>  Phase 1: 0.3%<br><br><b>Insight:</b> Mid-cap oriented (3.5/4.0) with de-risked / commercial focus (4.6/5.0). 26% in commercial-stage assets.", "size": 30.7}, {"name": "EVERSEPT PARTNERS", "x": 3.29, "y": 4.71, "aum": 1.45, "holdings": 86, "hover": "<b>EVERSEPT PARTNERS</b><br><br>AUM: $1.45B<br>Holdings: 86<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.29 / 4.0<br>Mid-cap oriented<br>  Large-cap: 50.0%<br>  Mid-cap: 24.0%<br>  Small-cap: 20.6%<br>  Micro-cap: 0.7%<br><br><b>Clinical Stage Score:</b> 4.71 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 63.7%<br>  Phase 3: 19.4%<br>  Phase 2: 2.5%<br>  Phase 1: 0.2%<br><br><b>Insight:</b> Mid-cap oriented (3.3/4.0) with de-risked / commercial focus (4.7/5.0). 64% in commercial-stage assets.", "size": 13.2}, {"name": "EXOME ASSET MANAGEMENT", "x": 2.73, "y": 4.28, "aum": 0.15, "holdings": 56, "hover": "<b>EXOME ASSET MANAGEMENT</b><br><br>AUM: $0.15B<br>Holdings: 56<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.73 / 4.0<br>Mid-cap oriented<br>  Large-cap: 19.3%<br>  Mid-cap: 40.8%<br>  Small-cap: 21.4%<br>  Micro-cap: 11.7%<br><br><b>Clinical Stage Score:</b> 4.28 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 43.1%<br>  Phase 3: 31.1%<br>  Phase 2: 17.7%<br><br><b>Insight:</b> Mid-cap oriented (2.7/4.0) with late-stage / lower risk (4.3/5.0). 43% in commercial-stage assets.", "size": 8.3}, {"name": "FAIRMOUNT FUNDS MANAGEMENT", "x": 2.32, "y": 3.74, "aum": 1.11, "holdings": 17, "hover": "<b>FAIRMOUNT FUNDS MANAGEMENT</b><br><br>AUM: $1.11B<br>Holdings: 17<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.32 / 4.0<br>Small-cap oriented<br>  Mid-cap: 35.5%<br>  Small-cap: 61.1%<br>  Micro-cap: 3.4%<br><br><b>Clinical Stage Score:</b> 3.74 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 16.6%<br>  Phase 3: 44.0%<br>  Phase 2: 36.1%<br>  Phase 1: 3.4%<br><br><b>Insight:</b> Small-cap oriented (2.3/4.0) with late-stage / lower risk (3.7/5.0). 17% in commercial-stage assets.", "size": 11.9}, {"name": "FIRST LIGHT ASSET MANAGEMENT", "x": 2.12, "y": 4.54, "aum": 1.06, "holdings": 41, "hover": "<b>FIRST LIGHT ASSET MANAGEMENT</b><br><br>AUM: $1.06B<br>Holdings: 41<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.12 / 4.0<br>Small-cap oriented<br>  Mid-cap: 28.6%<br>  Small-cap: 49.8%<br>  Micro-cap: 17.5%<br><br><b>Clinical Stage Score:</b> 4.54 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 60.8%<br>  Phase 3: 21.0%<br>  Phase 2: 11.0%<br><br><b>Insight:</b> Small-cap oriented (2.1/4.0) with de-risked / commercial focus (4.5/5.0). 61% in commercial-stage assets.", "size": 11.7}, {"name": "FIRST TURN MANAGEMENT", "x": 2.98, "y": 4.18, "aum": 0.67, "holdings": 29, "hover": "<b>FIRST TURN MANAGEMENT</b><br><br>AUM: $0.67B<br>Holdings: 29<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.98 / 4.0<br>Mid-cap oriented<br>  Large-cap: 22.4%<br>  Mid-cap: 58.1%<br>  Small-cap: 14.9%<br>  Micro-cap: 4.6%<br><br><b>Clinical Stage Score:</b> 4.18 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 40.9%<br>  Phase 3: 36.7%<br>  Phase 2: 22.4%<br><br><b>Insight:</b> Mid-cap oriented (3.0/4.0) with late-stage / lower risk (4.2/5.0). 41% in commercial-stage assets.", "size": 10.3}, {"name": "FRAZIER LIFE SCIENCES MANAGEMENT", "x": 2.47, "y": 4.35, "aum": 3.34, "holdings": 47, "hover": "<b>FRAZIER LIFE SCIENCES MANAGEMENT</b><br><br>AUM: $3.34B<br>Holdings: 47<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.47 / 4.0<br>Small-cap oriented<br>  Mid-cap: 60.6%<br>  Small-cap: 24.4%<br>  Micro-cap: 13.8%<br><br><b>Clinical Stage Score:</b> 4.35 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 49.5%<br>  Phase 3: 36.6%<br>  Phase 2: 10.2%<br>  Phase 1: 2.5%<br><br><b>Insight:</b> Small-cap oriented (2.5/4.0) with late-stage / lower risk (4.3/5.0). 50% in commercial-stage assets.", "size": 20.3}, {"name": "IKARIAN CAPITAL", "x": 2.75, "y": 4.27, "aum": 0.86, "holdings": 164, "hover": "<b>IKARIAN CAPITAL</b><br><br>AUM: $0.86B<br>Holdings: 164<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.75 / 4.0<br>Mid-cap oriented<br>  Large-cap: 26.2%<br>  Mid-cap: 31.4%<br>  Small-cap: 20.5%<br>  Micro-cap: 14.7%<br><br><b>Clinical Stage Score:</b> 4.27 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 45.2%<br>  Phase 3: 28.9%<br>  Phase 2: 17.2%<br>  Phase 1: 1.5%<br><br><b>Insight:</b> Mid-cap oriented (2.8/4.0) with late-stage / lower risk (4.3/5.0). 45% in commercial-stage assets.", "size": 11.0}, {"name": "INTEGRAL HEALTH ASSET MANAGEMENT", "x": 3.34, "y": 4.54, "aum": 1.48, "holdings": 76, "hover": "<b>INTEGRAL HEALTH ASSET MANAGEMENT</b><br><br>AUM: $1.48B<br>Holdings: 76<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.34 / 4.0<br>Mid-cap oriented<br>  Large-cap: 46.2%<br>  Mid-cap: 29.5%<br>  Small-cap: 11.0%<br>  Micro-cap: 2.6%<br><br><b>Clinical Stage Score:</b> 4.54 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 60.9%<br>  Phase 3: 16.8%<br>  Phase 2: 10.9%<br>  Phase 1: 0.7%<br><br><b>Insight:</b> Mid-cap oriented (3.3/4.0) with de-risked / commercial focus (4.5/5.0). 61% in commercial-stage assets.", "size": 13.3}, {"name": "LOGOS GLOBAL MANAGEMENT", "x": 2.36, "y": 3.78, "aum": 1.12, "holdings": 59, "hover": "<b>LOGOS GLOBAL MANAGEMENT</b><br><br>AUM: $1.12B<br>Holdings: 59<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.36 / 4.0<br>Small-cap oriented<br>  Large-cap: 1.3%<br>  Mid-cap: 49.5%<br>  Small-cap: 30.4%<br>  Micro-cap: 17.1%<br><br><b>Clinical Stage Score:</b> 3.78 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 17.6%<br>  Phase 3: 47.7%<br>  Phase 2: 27.0%<br>  Phase 1: 5.9%<br><br><b>Insight:</b> Small-cap oriented (2.4/4.0) with late-stage / lower risk (3.8/5.0). 18% in commercial-stage assets.", "size": 12.0}, {"name": "OCTAGON CAPITAL ADVISORS", "x": 2.08, "y": 3.76, "aum": 0.66, "holdings": 27, "hover": "<b>OCTAGON CAPITAL ADVISORS</b><br><br>AUM: $0.66B<br>Holdings: 27<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.08 / 4.0<br>Small-cap oriented<br>  Mid-cap: 27.6%<br>  Small-cap: 50.5%<br>  Micro-cap: 19.6%<br><br><b>Clinical Stage Score:</b> 3.76 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 7.8%<br>  Phase 3: 59.3%<br>  Phase 2: 30.8%<br><br><b>Insight:</b> Small-cap oriented (2.1/4.0) with late-stage / lower risk (3.8/5.0). 8% in commercial-stage assets.", "size": 10.2}, {"name": "OPALEYE MANAGEMENT.", "x": 1.93, "y": 4.52, "aum": 0.71, "holdings": 43, "hover": "<b>OPALEYE MANAGEMENT.</b><br><br>AUM: $0.71B<br>Holdings: 43<br>Data coverage: %<br><br><b>Market Cap Score:</b> 1.93 / 4.0<br>Small-cap oriented<br>  Mid-cap: 21.8%<br>  Small-cap: 45.2%<br>  Micro-cap: 28.0%<br><br><b>Clinical Stage Score:</b> 4.52 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 70.9%<br>  Phase 3: 7.4%<br>  Phase 2: 11.4%<br>  Phase 1: 5.3%<br><br><b>Insight:</b> Small-cap oriented (1.9/4.0) with de-risked / commercial focus (4.5/5.0). 71% in commercial-stage assets.", "size": 10.4}, {"name": "PARADIGM BIOCAPITAL ADVISORS", "x": 2.62, "y": 3.82, "aum": 3.42, "holdings": 35, "hover": "<b>PARADIGM BIOCAPITAL ADVISORS</b><br><br>AUM: $3.42B<br>Holdings: 35<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.62 / 4.0<br>Mid-cap oriented<br>  Large-cap: 3.4%<br>  Mid-cap: 60.5%<br>  Small-cap: 30.8%<br>  Micro-cap: 5.4%<br><br><b>Clinical Stage Score:</b> 3.82 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 18.2%<br>  Phase 3: 46.5%<br>  Phase 2: 34.4%<br>  Phase 1: 0.9%<br><br><b>Insight:</b> Mid-cap oriented (2.6/4.0) with late-stage / lower risk (3.8/5.0). 18% in commercial-stage assets.", "size": 20.7}, {"name": "PARKMAN HEALTHCARE PARTNERS", "x": 3.19, "y": 4.57, "aum": 0.96, "holdings": 91, "hover": "<b>PARKMAN HEALTHCARE PARTNERS</b><br><br>AUM: $0.96B<br>Holdings: 91<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.19 / 4.0<br>Mid-cap oriented<br>  Large-cap: 43.7%<br>  Mid-cap: 16.1%<br>  Small-cap: 20.4%<br>  Micro-cap: 3.8%<br><br><b>Clinical Stage Score:</b> 4.57 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 58.4%<br>  Phase 3: 7.3%<br>  Phase 2: 12.9%<br>  Phase 1: 0.4%<br><br><b>Insight:</b> Mid-cap oriented (3.2/4.0) with de-risked / commercial focus (4.6/5.0). 58% in commercial-stage assets.", "size": 11.4}, {"name": "PERCEPTIVE ADVISORS", "x": 2.45, "y": 4.01, "aum": 3.46, "holdings": 93, "hover": "<b>PERCEPTIVE ADVISORS</b><br><br>AUM: $3.46B<br>Holdings: 93<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.45 / 4.0<br>Small-cap oriented<br>  Large-cap: 7.0%<br>  Mid-cap: 45.1%<br>  Small-cap: 30.8%<br>  Micro-cap: 15.1%<br><br><b>Clinical Stage Score:</b> 4.01 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 45.4%<br>  Phase 3: 13.6%<br>  Phase 2: 33.6%<br>  Phase 1: 5.5%<br><br><b>Insight:</b> Small-cap oriented (2.5/4.0) with late-stage / lower risk (4.0/5.0). 45% in commercial-stage assets.", "size": 20.8}, {"name": "PFM HEALTH SCIENCES", "x": 3.45, "y": 4.82, "aum": 1.2, "holdings": 69, "hover": "<b>PFM HEALTH SCIENCES</b><br><br>AUM: $1.20B<br>Holdings: 69<br>Data coverage: %<br><br><b>Market Cap Score:</b> 3.45 / 4.0<br>Mid-cap oriented<br>  Large-cap: 59.6%<br>  Mid-cap: 25.1%<br>  Small-cap: 8.5%<br>  Micro-cap: 3.7%<br><br><b>Clinical Stage Score:</b> 4.82 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 84.0%<br>  Phase 3: 9.5%<br>  Phase 2: 2.8%<br>  Phase 1: 0.7%<br><br><b>Insight:</b> Mid-cap oriented (3.5/4.0) with de-risked / commercial focus (4.8/5.0). 84% in commercial-stage assets.", "size": 12.3}, {"name": "RA CAPITAL MANAGEMENT", "x": 2.34, "y": 3.91, "aum": 8.12, "holdings": 68, "hover": "<b>RA CAPITAL MANAGEMENT</b><br><br>AUM: $8.12B<br>Holdings: 68<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.34 / 4.0<br>Small-cap oriented<br>  Mid-cap: 54.0%<br>  Small-cap: 24.4%<br>  Micro-cap: 20.4%<br><br><b>Clinical Stage Score:</b> 3.91 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 35.4%<br>  Phase 3: 27.8%<br>  Phase 2: 27.3%<br>  Phase 1: 8.4%<br><br><b>Insight:</b> Small-cap oriented (2.3/4.0) with late-stage / lower risk (3.9/5.0). 35% in commercial-stage assets.", "size": 38.4}, {"name": "SAMSARA BIOCAPITAL", "x": 2.13, "y": 3.28, "aum": 0.77, "holdings": 27, "hover": "<b>SAMSARA BIOCAPITAL</b><br><br>AUM: $0.77B<br>Holdings: 27<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.13 / 4.0<br>Small-cap oriented<br>  Mid-cap: 29.4%<br>  Small-cap: 46.7%<br>  Micro-cap: 17.6%<br><br><b>Clinical Stage Score:</b> 3.28 / 5.0<br>Mid-stage / Balanced risk<br>  Commercial: 2.2%<br>  Phase 3: 31.9%<br>  Phase 2: 49.0%<br>  Phase 1: 10.5%<br><br><b>Insight:</b> Small-cap oriented (2.1/4.0) with mid-stage / balanced risk (3.3/5.0). 2% in commercial-stage assets.", "size": 10.6}, {"name": "SATURN V CAPITAL MANAGEMENT", "x": 2.33, "y": 4.03, "aum": 0.46, "holdings": 17, "hover": "<b>SATURN V CAPITAL MANAGEMENT</b><br><br>AUM: $0.46B<br>Holdings: 17<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.33 / 4.0<br>Small-cap oriented<br>  Mid-cap: 49.1%<br>  Small-cap: 34.4%<br>  Micro-cap: 16.5%<br><br><b>Clinical Stage Score:</b> 4.03 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 25.4%<br>  Phase 3: 55.4%<br>  Phase 2: 16.5%<br>  Phase 1: 2.8%<br><br><b>Insight:</b> Small-cap oriented (2.3/4.0) with late-stage / lower risk (4.0/5.0). 25% in commercial-stage assets.", "size": 9.5}, {"name": "SECTORAL ASSET MANAGEMENT", "x": 2.71, "y": 3.91, "aum": 0.16, "holdings": 81, "hover": "<b>SECTORAL ASSET MANAGEMENT</b><br><br>AUM: $0.16B<br>Holdings: 81<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.71 / 4.0<br>Mid-cap oriented<br>  Large-cap: 28.0%<br>  Mid-cap: 9.7%<br>  Small-cap: 35.6%<br>  Micro-cap: 8.1%<br><br><b>Clinical Stage Score:</b> 3.91 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 36.1%<br>  Phase 3: 13.2%<br>  Phase 2: 20.6%<br>  Phase 1: 11.6%<br><br><b>Insight:</b> Mid-cap oriented (2.7/4.0) with late-stage / lower risk (3.9/5.0). 36% in commercial-stage assets.", "size": 8.3}, {"name": "SILVERARC CAPITAL MANAGEMENT", "x": 2.34, "y": 3.99, "aum": 0.69, "holdings": 73, "hover": "<b>SILVERARC CAPITAL MANAGEMENT</b><br><br>AUM: $0.69B<br>Holdings: 73<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.34 / 4.0<br>Small-cap oriented<br>  Large-cap: 5.9%<br>  Mid-cap: 35.6%<br>  Small-cap: 37.8%<br>  Micro-cap: 15.4%<br><br><b>Clinical Stage Score:</b> 3.99 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 26.6%<br>  Phase 3: 43.5%<br>  Phase 2: 21.5%<br>  Phase 1: 3.1%<br><br><b>Insight:</b> Small-cap oriented (2.3/4.0) with late-stage / lower risk (4.0/5.0). 27% in commercial-stage assets.", "size": 10.3}, {"name": "SIO CAPITAL MANAGEMENT", "x": 2.74, "y": 4.16, "aum": 0.4, "holdings": 51, "hover": "<b>SIO CAPITAL MANAGEMENT</b><br><br>AUM: $0.40B<br>Holdings: 51<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.74 / 4.0<br>Mid-cap oriented<br>  Large-cap: 20.0%<br>  Mid-cap: 28.1%<br>  Small-cap: 25.6%<br>  Micro-cap: 7.8%<br><br><b>Clinical Stage Score:</b> 4.16 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 31.9%<br>  Phase 3: 16.4%<br>  Phase 2: 19.4%<br>  Phase 1: 0.9%<br><br><b>Insight:</b> Mid-cap oriented (2.7/4.0) with late-stage / lower risk (4.2/5.0). 32% in commercial-stage assets.", "size": 9.2}, {"name": "STEMPOINT CAPITAL", "x": 2.52, "y": 4.09, "aum": 0.5, "holdings": 86, "hover": "<b>STEMPOINT CAPITAL</b><br><br>AUM: $0.50B<br>Holdings: 86<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.52 / 4.0<br>Mid-cap oriented<br>  Large-cap: 4.8%<br>  Mid-cap: 54.1%<br>  Small-cap: 23.1%<br>  Micro-cap: 13.7%<br><br><b>Clinical Stage Score:</b> 4.09 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 36.9%<br>  Phase 3: 32.1%<br>  Phase 2: 24.5%<br>  Phase 1: 1.8%<br><br><b>Insight:</b> Mid-cap oriented (2.5/4.0) with late-stage / lower risk (4.1/5.0). 37% in commercial-stage assets.", "size": 9.6}, {"name": "SUPERSTRING CAPITAL MANAGEMENT", "x": 2.09, "y": 3.98, "aum": 0.1, "holdings": 35, "hover": "<b>SUPERSTRING CAPITAL MANAGEMENT</b><br><br>AUM: $0.10B<br>Holdings: 35<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.09 / 4.0<br>Small-cap oriented<br>  Large-cap: 8.7%<br>  Mid-cap: 25.7%<br>  Small-cap: 19.6%<br>  Micro-cap: 34.9%<br><br><b>Clinical Stage Score:</b> 3.98 / 5.0<br>Late-stage / Lower risk<br>  Commercial: 25.6%<br>  Phase 3: 38.5%<br>  Phase 2: 22.1%<br>  Phase 1: 2.7%<br><br><b>Insight:</b> Small-cap oriented (2.1/4.0) with late-stage / lower risk (4.0/5.0). 26% in commercial-stage assets.", "size": 8.1}, {"name": "Soleus Capital Management", "x": 2.63, "y": 4.53, "aum": 1.87, "holdings": 87, "hover": "<b>Soleus Capital Management</b><br><br>AUM: $1.87B<br>Holdings: 87<br>Data coverage: %<br><br><b>Market Cap Score:</b> 2.63 / 4.0<br>Mid-cap oriented<br>  Large-cap: 15.1%<br>  Mid-cap: 42.7%<br>  Small-cap: 19.8%<br>  Micro-cap: 14.8%<br><br><b>Clinical Stage Score:</b> 4.53 / 5.0<br>De-risked / Commercial focus<br>  Commercial: 64.0%<br>  Phase 3: 11.0%<br>  Phase 2: 12.8%<br>  Phase 1: 1.8%<br><br><b>Insight:</b> Mid-cap oriented (2.6/4.0) with de-risked / commercial focus (4.5/5.0). 64% in commercial-stage assets.", "size": 14.8}];
+
+const listEl = document.getElementById('manager-list');
+managers.forEach((m, i) => {
+  const div = document.createElement('div');
+  div.className = 'manager-item';
+  div.dataset.index = i;
+  div.innerHTML = `<input type="checkbox" data-idx="${i}"><span class="name">${m.name}</span><span class="aum">${m.aum.toFixed(1)}B</span>`;
+  div.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'INPUT') {
+      const cb = div.querySelector('input');
+      cb.checked = !cb.checked;
+    }
+    updateChart();
+  });
+  listEl.appendChild(div);
+});
+
+function getSelected() {
+  const checkboxes = listEl.querySelectorAll('input[type=checkbox]');
+  const selected = [];
+  checkboxes.forEach((cb, i) => { if (cb.checked) selected.push(i); });
+  return selected;
+}
+
+function selectAll() {
+  const visible = getVisibleItems();
+  visible.forEach(div => { div.querySelector('input').checked = true; });
+  updateChart();
+}
+
+function clearAll() {
+  listEl.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+  updateChart();
+}
+
+function getVisibleItems() {
+  return [...listEl.querySelectorAll('.manager-item')].filter(d => d.style.display !== 'none');
+}
+
+function filterList() {
+  const q = document.getElementById('search-box').value.toLowerCase();
+  listEl.querySelectorAll('.manager-item').forEach(div => {
+    const name = managers[div.dataset.index].name.toLowerCase();
+    div.style.display = name.includes(q) ? '' : 'none';
+  });
+}
+
+function buildChart(selected) {
+  const x = managers.map(m => m.x);
+  const y = managers.map(m => m.y);
+  const sizes = managers.map(m => m.size);
+  const aums = managers.map(m => m.aum);
+
+  const traces = [{
+    x, y,
+    mode: 'markers',
+    type: 'scatter',
+    marker: {
+      size: sizes,
+      color: aums,
+      colorscale: 'Viridis',
+      colorbar: { title: 'AUM ($B)', titlefont: { size: 12 } },
+      opacity: 0.7,
+      line: { width: 1, color: 'white' },
+    },
+    customdata: managers.map((m,i) => i),
+    hoverinfo: 'none',
+    showlegend: false,
+  }];
+
+  if (selected.length > 0) {
+    const selX = selected.map(i => managers[i].x);
+    const selY = selected.map(i => managers[i].y);
+    const selSizes = selected.map(i => managers[i].size * 1.15);
+    const selNames = selected.map(i => managers[i].name);
+
+    traces.push({
+      x: selX, y: selY,
+      mode: 'markers+text',
+      type: 'scatter',
+      marker: {
+        size: selSizes,
+        color: 'rgba(255, 40, 80, 0.85)',
+        line: { width: 2, color: 'white' },
+      },
+      text: selNames,
+      textposition: 'top center',
+      textfont: { size: 11, color: '#222', family: 'Arial' },
+      customdata: selected,
+      hoverinfo: 'none',
+      showlegend: false,
+    });
+  }
+
+  const layout = {
+    title: {
+      text: 'Biotech Manager Positioning Map<br><sup>Bubble Size = AUM  |  Hover for details  |  Select managers to label  |  93.7% portfolio weight enriched</sup>',
+      font: { size: 17 },
+    },
+    xaxis: {
+      title: 'Market Cap Score (1=Micro-cap  \u2192  4=Large-cap)',
+      range: [1.5, 4.1],
+      gridcolor: 'rgba(200,200,200,0.3)',
+    },
+    yaxis: {
+      title: 'Clinical Stage Score (1=Pre-Clinical  \u2192  5=Commercial)',
+      range: [3.0, 5.25],
+      gridcolor: 'rgba(200,200,200,0.3)',
+    },
+    plot_bgcolor: 'white',
+    margin: { l: 70, r: 40, t: 80, b: 60 },
+    hovermode: 'closest',
+    shapes: [
+      { type: 'line', x0: 2.75, x1: 2.75, y0: 3.0, y1: 5.25, line: { dash: 'dash', color: 'rgba(128,128,128,0.3)' } },
+      { type: 'line', x0: 1.5, x1: 4.1, y0: 4.0, y1: 4.0, line: { dash: 'dash', color: 'rgba(128,128,128,0.3)' } },
+    ],
+    annotations: [
+      { x: 2.1, y: 5.15, text: 'Small-cap / Commercial', showarrow: false, font: { size: 10, color: 'rgba(100,100,100,0.6)' } },
+      { x: 3.5, y: 5.15, text: 'Large-cap / Commercial', showarrow: false, font: { size: 10, color: 'rgba(100,100,100,0.6)' } },
+      { x: 2.1, y: 3.15, text: 'Small-cap / Earlier-stage', showarrow: false, font: { size: 10, color: 'rgba(100,100,100,0.6)' } },
+      { x: 3.5, y: 3.15, text: 'Large-cap / Earlier-stage', showarrow: false, font: { size: 10, color: 'rgba(100,100,100,0.6)' } },
+    ],
+  };
+
+  Plotly.react('chart', traces, layout, { responsive: true });
+
+  const chartEl = document.getElementById('chart');
+  const hoverPanel = document.getElementById('hover-panel');
+
+  chartEl.on('plotly_hover', function(data) {
+    const pt = data.points[0];
+    const idx = pt.customdata;
+    if (idx !== undefined && managers[idx]) {
+      hoverPanel.className = '';
+      hoverPanel.innerHTML = managers[idx].hover;
+    }
+  });
+
+  chartEl.on('plotly_unhover', function() {
+    hoverPanel.className = 'empty';
+    hoverPanel.innerHTML = 'Hover over a bubble<br>to see details';
+  });
+}
+
+function updateChart() {
+  const selected = getSelected();
+  listEl.querySelectorAll('.manager-item').forEach((div, i) => {
+    div.classList.toggle('selected', div.querySelector('input').checked);
+  });
+  buildChart(selected);
+}
+
+listEl.querySelectorAll('.manager-item').forEach(div => {
+  div.querySelector('input').addEventListener('change', updateChart);
+});
+
+// Pre-select First Turn Management
+const firstTurnIdx = managers.findIndex(m => m.name.includes('FIRST TURN'));
+if (firstTurnIdx >= 0) {
+  const ftCheckbox = listEl.querySelectorAll('.manager-item')[firstTurnIdx].querySelector('input');
+  ftCheckbox.checked = true;
+  listEl.querySelectorAll('.manager-item')[firstTurnIdx].classList.add('selected');
+}
+buildChart(firstTurnIdx >= 0 ? [firstTurnIdx] : []);
+</script>
+</body>
+</html>
